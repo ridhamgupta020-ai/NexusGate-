@@ -43,8 +43,11 @@ class GatewayRoutingIntegrationTest {
         client().get().uri("/gateway/ready").exchange().expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("READY");
     }
     @Test void upstreamConnectionFailureReturnsGatewayServiceUnavailable(){
-        var result=client().get().uri("/api/users/1").exchange().expectBody(String.class).returnResult();
-        System.out.println("failure probe: status="+result.getStatus()+" body="+result.getResponseBody());
-        org.junit.jupiter.api.Assertions.assertEquals(503,result.getStatus().value());
+        client().get().uri("/api/users/1").header("X-Correlation-ID", "upstream-failure-test")
+                .exchange().expectStatus().isEqualTo(503)
+                .expectHeader().contentType("application/json")
+                .expectHeader().valueEquals("X-Correlation-ID", "upstream-failure-test")
+                .expectBody().jsonPath("$.status").isEqualTo(503)
+                .jsonPath("$.code").isEqualTo("UPSTREAM_UNAVAILABLE");
     }
 }

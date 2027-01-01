@@ -24,10 +24,14 @@ public class CircuitBreakerFilter implements GlobalFilter,Ordered {
     @Override public int getOrder(){return -60;}
     @Override public Mono<Void> filter(ServerWebExchange exchange,GatewayFilterChain chain){
         Route route=exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);if(route==null)return chain.filter(exchange);
-        Mono<Void> upstream=chain.filter(exchange);
+        System.err.println("circuit start route="+route.getId()+" uri="+route.getUri());
+        // A Mono<Void> has no success value. Use a value-bearing publisher so the
+        // circuit-breaker adapter can distinguish a completed proxy request from
+        // an upstream transport error consistently across reactive implementations.
+        Mono<Boolean> upstream=chain.filter(exchange).thenReturn(Boolean.TRUE);
         HttpMethod method=exchange.getRequest().getMethod();
         if(HttpMethod.GET.equals(method)||HttpMethod.HEAD.equals(method))upstream=upstream.retryWhen(Retry.backoff(1,Duration.ofMillis(100)).maxBackoff(Duration.ofMillis(250)));
-        return factory.create(route.getId()).run(upstream,error->fallback(exchange));
+        return factory.create(route.getId()).run(upstream,error->{System.err.println("circuit fallback error="+error);return fallback(exchange).thenReturn(Boolean.FALSE);}).doOnNext(result->System.err.println("circuit result="+result)).then();
     }
     private Mono<Void> fallback(ServerWebExchange exchange){
         if(exchange.getResponse().isCommitted())return Mono.error(new IllegalStateException("Upstream failed after response was committed"));
