@@ -1,0 +1,5 @@
+# Placeholder workflow. TODO: add build and verification jobs.
+name: CI
+on:
+  workflow_dispatch:
+jobs: {}
