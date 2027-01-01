@@ -1,5 +1,2 @@
-package com.nexusgate.controlplane.audit;
-
-/** Starter skeleton. TODO: implement during the feature stage. */
-public class AuditLogService {
-}
+package com.nexusgate.controlplane.audit;import org.springframework.data.domain.*;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
+@Service public class AuditLogService{private final AuditLogRepository repo;public AuditLogService(AuditLogRepository r){repo=r;}@Transactional public void record(String actor,String action,String type,String id,String correlation){repo.save(new AuditLogEntity(actor==null?"unknown":actor,action,type,id,correlation));}@Transactional(readOnly=true)public Page<AuditLogEntity> list(Pageable p){return repo.findAll(p);}}

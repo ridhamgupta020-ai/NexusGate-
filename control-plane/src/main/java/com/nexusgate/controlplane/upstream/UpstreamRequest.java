@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.upstream;import jakarta.validation.constraints.*;import java.util.List;public record UpstreamRequest(@NotBlank @Pattern(regexp="[a-zA-Z0-9_-]{2,100}")String name,@NotEmpty List<@NotBlank String> targets,boolean enabled){}

@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.ratelimit;import org.springframework.data.jpa.repository.JpaRepository;public interface RateLimitPolicyRepository extends JpaRepository<RateLimitPolicyEntity,Long>{}

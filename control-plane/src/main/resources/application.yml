@@ -1,6 +1,44 @@
 server:
-  port: 8090
-
+  port: ${SERVER_PORT:8090}
 spring:
   application:
-    name: control-plane
+    name: nexusgate-control-plane
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexusgate}
+    username: ${DB_USERNAME:nexusgate}
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: control_plane
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    schemas: control_plane
+    default-schema: control_plane
+    create-schemas: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:}
+nexusgate:
+  security:
+    enabled: ${NEXUSGATE_SECURITY_ENABLED:false}
+    audience: ${JWT_AUDIENCE:nexusgate-api}
+  cors:
+    allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:5173}
+  health:
+    targets: ${HEALTH_TARGETS:gateway=http://localhost:8080,product=http://localhost:8081,user=http://localhost:8082,order=http://localhost:8083,control-plane=http://localhost:8090}
+  routing:
+    approved-hosts: ${APPROVED_UPSTREAM_HOSTS:product-service,user-service,order-service,localhost}
+  internal-token: ${NEXUSGATE_INTERNAL_TOKEN:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+springdoc:
+  swagger-ui:
+    path: /swagger-ui

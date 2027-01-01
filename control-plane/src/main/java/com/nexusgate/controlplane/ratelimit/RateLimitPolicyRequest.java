@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.ratelimit;import jakarta.validation.constraints.*;public record RateLimitPolicyRequest(@NotBlank @Size(max=100)String name,@Min(1)int capacity,@Min(1)int refillTokens,@Min(1)long refillPeriodMs,boolean enabled){}

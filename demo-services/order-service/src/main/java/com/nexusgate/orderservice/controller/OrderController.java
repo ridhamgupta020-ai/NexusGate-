@@ -1,0 +1,8 @@
+package com.nexusgate.orderservice.controller;
+import com.nexusgate.orderservice.dto.*;import com.nexusgate.orderservice.service.OrderService;import jakarta.validation.Valid;import org.springframework.data.domain.*;import org.springframework.http.*;import org.springframework.web.bind.annotation.*;import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+@RestController @RequestMapping("/orders")public class OrderController{private final OrderService service;public OrderController(OrderService s){service=s;}
+@GetMapping public Page<OrderResponse> list(@RequestParam(required=false)Long customerId,@RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="20")int size){if(page<0||size<1||size>100)throw new IllegalArgumentException("Invalid pagination");return service.list(customerId,PageRequest.of(page,size,Sort.by(Sort.Direction.DESC,"createdAt"))).map(OrderResponse::from);}
+@GetMapping("/{id}")public OrderResponse get(@PathVariable long id){return OrderResponse.from(service.get(id));}
+@PostMapping public ResponseEntity<OrderResponse> create(@Valid @RequestBody CreateOrderRequest r){var o=service.create(r);return ResponseEntity.created(ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(o.getId()).toUri()).body(OrderResponse.from(o));}
+@PatchMapping("/{id}/status")public OrderResponse status(@PathVariable long id,@Valid @RequestBody UpdateOrderStatusRequest r){return OrderResponse.from(service.changeStatus(id,r.status()));}
+@PostMapping("/{id}/cancel")public OrderResponse cancel(@PathVariable long id){return OrderResponse.from(service.cancel(id));}}

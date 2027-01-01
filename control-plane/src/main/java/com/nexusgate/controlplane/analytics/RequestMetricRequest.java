@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.analytics;import jakarta.validation.constraints.*;import java.time.Instant;public record RequestMetricRequest(@NotNull Instant occurredAt,@NotBlank @Size(max=100)String routeId,@NotBlank @Size(max=12)String method,@Min(100) @Max(599)int status,@Min(0)long durationMs,@Size(max=64)String correlationId){}

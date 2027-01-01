@@ -1,5 +1,2 @@
-package com.nexusgate.controlplane.ratelimit;
-
-/** Starter skeleton. TODO: implement during the feature stage. */
-public class RateLimitPolicyService {
-}
+package com.nexusgate.controlplane.ratelimit;import jakarta.persistence.EntityNotFoundException;import java.util.List;import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
+@Service public class RateLimitPolicyService{private final RateLimitPolicyRepository repo;public RateLimitPolicyService(RateLimitPolicyRepository r){repo=r;}@Transactional(readOnly=true)public List<RateLimitPolicyEntity> list(){return repo.findAll();}@Transactional public RateLimitPolicyEntity create(RateLimitPolicyRequest r){var p=repo.save(new RateLimitPolicyEntity(r.name().trim(),r.capacity(),r.refillTokens(),r.refillPeriodMs()));p.change(r.capacity(),r.refillTokens(),r.refillPeriodMs(),r.enabled());return p;}@Transactional public RateLimitPolicyEntity update(long id,RateLimitPolicyRequest r){var p=repo.findById(id).orElseThrow(()->new EntityNotFoundException("Rate limit policy not found"));p.change(r.capacity(),r.refillTokens(),r.refillPeriodMs(),r.enabled());return p;}@Transactional public void delete(long id){if(!repo.existsById(id))throw new EntityNotFoundException("Rate limit policy not found");repo.deleteById(id);}}

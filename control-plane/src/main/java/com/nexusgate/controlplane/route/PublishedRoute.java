@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.route;import java.util.List;public record PublishedRoute(String id,String pathPattern,List<String> methods,List<Target> targets,String authorizationPolicy,Long rateLimitPolicyId,int capacity,int refillTokens,long refillPeriodMs,long version){public record Target(String uri,int weight){}}

@@ -1,6 +1,25 @@
 server:
-  port: 8083
-
+  port: ${SERVER_PORT:8083}
 spring:
   application:
     name: order-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexusgate}
+    username: ${DB_USERNAME:nexusgate}
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: ${DB_SCHEMA:orderservice}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    schemas: ${DB_SCHEMA:orderservice}
+    default-schema: ${DB_SCHEMA:orderservice}
+    create-schemas: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

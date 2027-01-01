@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.user;import java.util.*;import org.springframework.data.jpa.repository.JpaRepository;public interface UserRepository extends JpaRepository<UserEntity,Long>{Optional<UserEntity> findBySubject(String subject);boolean existsByEmail(String email);}

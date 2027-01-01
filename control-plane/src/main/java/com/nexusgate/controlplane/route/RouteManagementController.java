@@ -1,0 +1,10 @@
+package com.nexusgate.controlplane.route;
+import jakarta.validation.Valid;import org.springframework.http.*;import org.springframework.security.access.prepost.PreAuthorize;import org.springframework.web.bind.annotation.*;import java.util.List;
+@RestController @RequestMapping("/api/routes") public class RouteManagementController{private final RouteManagementService service;public RouteManagementController(RouteManagementService s){service=s;}
+@GetMapping @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_DEVELOPER','ROLE_VIEWER')") public List<RouteResponse> list(){return service.list();}
+@PostMapping @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_DEVELOPER')") public ResponseEntity<RouteResponse> create(@Valid @RequestBody RouteRequest request){RouteEntity r=service.create(request);return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(r));}
+@PutMapping("/{id}") @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_DEVELOPER')") public RouteResponse update(@PathVariable long id,@Valid @RequestBody RouteRequest request){return toResponse(service.update(id,request));}
+@DeleteMapping("/{id}") @PreAuthorize("hasAuthority('ROLE_ADMIN')") public ResponseEntity<Void> delete(@PathVariable long id){service.delete(id);return ResponseEntity.noContent().build();}
+@PostMapping("/{id}/enable") @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_DEVELOPER')") public RouteResponse enable(@PathVariable long id){return toResponse(service.enabled(id,true));}
+@PostMapping("/{id}/disable") @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_DEVELOPER')") public RouteResponse disable(@PathVariable long id){return toResponse(service.enabled(id,false));}
+private RouteResponse toResponse(RouteEntity r){return new RouteResponse(r.getId(),r.getRouteKey(),r.getPathPattern(),r.getUpstream().getName(),List.of(r.getMethods().split(",")),r.getAuthorizationPolicy(),r.getRateLimitPolicy()==null?null:r.getRateLimitPolicy().getId(),r.isEnabled(),r.getVersion(),r.getCreatedAt(),r.getUpdatedAt());}}

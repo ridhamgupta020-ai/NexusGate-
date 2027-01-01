@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.user;import java.util.*;import org.springframework.data.jpa.repository.JpaRepository;public interface RoleRepository extends JpaRepository<RoleEntity,Long>{Optional<RoleEntity> findByName(String name);List<RoleEntity> findAllByNameIn(Collection<String> names);}

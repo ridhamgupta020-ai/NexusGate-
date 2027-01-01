@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.apikey;import java.util.*;import org.springframework.data.jpa.repository.JpaRepository;public interface ApiKeyRepository extends JpaRepository<ApiKeyEntity,Long>{List<ApiKeyEntity> findByOwnerIdOrderByCreatedAtDesc(Long ownerId);Optional<ApiKeyEntity> findByKeyHash(String keyHash);}

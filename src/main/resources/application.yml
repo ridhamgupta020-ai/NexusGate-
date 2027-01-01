@@ -1,22 +1,60 @@
 server:
-  port: 8080
-  address: 127.0.0.1
+  port: ${SERVER_PORT:8080}
+  max-http-request-header-size: 16KB
+  netty:
+    connection-timeout: 2s
 
 spring:
   application:
     name: nexusgate-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: 1s
+      timeout: 1s
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 5s
+      metrics:
+        enabled: true
+
+nexusgate:
+  upstreams:
+    product: ${PRODUCT_SERVICE_URL:http://localhost:8081}
+    user: ${USER_SERVICE_URL:http://localhost:8082}
+    order: ${ORDER_SERVICE_URL:http://localhost:8083}
+  control-plane-url: ${CONTROL_PLANE_URL:http://localhost:8090}
+  internal-token: ${NEXUSGATE_INTERNAL_TOKEN:}
+  routing:
+    approved-hosts: ${APPROVED_UPSTREAM_HOSTS:product-service,user-service,order-service,localhost}
+  rate-limit:
+    default-capacity: ${RATE_LIMIT_DEFAULT_CAPACITY:120}
+    default-refill-tokens: ${RATE_LIMIT_DEFAULT_REFILL_TOKENS:120}
+    default-refill-period-ms: ${RATE_LIMIT_DEFAULT_PERIOD_MS:60000}
+  security:
+    jwt:
+      issuer: ${JWT_ISSUER:}
+      audience: ${JWT_AUDIENCE:nexusgate-api}
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,metrics
-
+        include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: never
+      probes:
+        enabled: true
+      show-details: when_authorized
 
 logging:
   level:
     root: INFO
-    com.nexusgate.gateway: INFO
+    com.nexusgate: INFO

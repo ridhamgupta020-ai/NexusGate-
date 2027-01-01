@@ -1,6 +1,25 @@
 server:
-  port: 8082
-
+  port: ${SERVER_PORT:8082}
 spring:
   application:
     name: user-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/nexusgate}
+    username: ${DB_USERNAME:nexusgate}
+    password: ${DB_PASSWORD:}
+    hikari:
+      schema: ${DB_SCHEMA:userservice}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    schemas: ${DB_SCHEMA:userservice}
+    default-schema: ${DB_SCHEMA:userservice}
+    create-schemas: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus

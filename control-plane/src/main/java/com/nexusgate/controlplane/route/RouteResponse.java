@@ -1,0 +1,3 @@
+package com.nexusgate.controlplane.route;
+import java.time.Instant;import java.util.List;
+public record RouteResponse(Long id,String routeKey,String pathPattern,String upstreamService,List<String> methods,String authorizationPolicy,Long rateLimitPolicyId,boolean enabled,long version,Instant createdAt,Instant updatedAt){static RouteResponse from(RouteEntity r){return new RouteResponse(r.getId(),r.getRouteKey(),r.getPathPattern(),r.getUpstream().getName(),List.of(r.getMethods().split(",")),r.getAuthorizationPolicy(),r.getRateLimitPolicy()==null?null:r.getRateLimitPolicy().getId(),r.isEnabled(),r.getVersion(),r.getCreatedAt(),r.getUpdatedAt());}}

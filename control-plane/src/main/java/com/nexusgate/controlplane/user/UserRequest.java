@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.user;import jakarta.validation.constraints.*;import java.util.Set;public record UserRequest(@NotBlank @Size(max=200)String subject,@NotBlank @Email @Size(max=254)String email,@NotBlank @Size(max=120)String displayName,@NotEmpty Set<@Pattern(regexp="ADMIN|DEVELOPER|VIEWER")String> roles,boolean active){}

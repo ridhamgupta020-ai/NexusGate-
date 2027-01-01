@@ -1,0 +1,1 @@
+package com.nexusgate.controlplane.apikey;import java.time.Instant;public record ApiKeyResponse(Long id,String keyPrefix,String name,Instant expiresAt,Instant revokedAt,Instant createdAt,String rawKey){static ApiKeyResponse safe(ApiKeyEntity k){return new ApiKeyResponse(k.getId(),k.getKeyPrefix(),k.getName(),k.getExpiresAt(),k.getRevokedAt(),k.getCreatedAt(),null);}}

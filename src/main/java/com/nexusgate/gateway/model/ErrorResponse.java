@@ -1,5 +1,6 @@
 package com.nexusgate.gateway.model;
 
-/** Starter response model. TODO: define the error contract. */
-public class ErrorResponse {
+import java.time.Instant;
+
+public record ErrorResponse(Instant timestamp, int status, String code, String message, String correlationId) {
 }

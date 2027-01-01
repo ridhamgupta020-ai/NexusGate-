@@ -1,0 +1,2 @@
+package com.nexusgate.controlplane.analytics;import jakarta.validation.Valid;import org.springframework.web.bind.annotation.*;
+@RestController @RequestMapping("/internal/metrics")public class InternalMetricController{private final ApiAnalyticsService service;public InternalMetricController(ApiAnalyticsService s){service=s;}@PostMapping public void record(@Valid @RequestBody RequestMetricRequest request){service.record(request);}}
