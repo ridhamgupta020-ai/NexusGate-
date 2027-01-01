@@ -8,4 +8,4 @@ NexusGate is a planned API gateway and API management platform. This repository 
 - `demo-services`: independently runnable sample services
 - `control-plane`: planned API management backend
 - `admin-dashboard`: planned React and TypeScript dashboard
-- `infrastructure`: configuration placeholders
+- `infrastructure`: configuration placeholders (see [Keycloak Local Authentication Setup](infrastructure/keycloak/README.md))

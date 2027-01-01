@@ -12,6 +12,10 @@
       "directAccessGrantsEnabled": false,
       "redirectUris": ["http://localhost:5173/auth/callback"],
       "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173"
+      },
       "protocolMappers": [
         {"name": "nexusgate-realm-roles", "protocol": "openid-connect", "protocolMapper": "oidc-usermodel-realm-role-mapper", "consentRequired": false, "config": {"multivalued": "true", "userinfo.token.claim": "true", "id.token.claim": "true", "access.token.claim": "true", "claim.name": "roles", "jsonType.label": "String"}},
         {"name": "nexusgate-api-audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper", "consentRequired": false, "config": {"included.client.audience": "nexusgate-api", "id.token.claim": "false", "access.token.claim": "true"}}
