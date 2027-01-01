@@ -1,2 +1,256 @@
-# Placeholder only; TODO: define local development services during the infrastructure stage.
-services: {}
+name: nexusgate
+services:
+  secret-init:
+    image: alpine:3.21
+    command: ["sh", "-c", "umask 077; test -s /run/nexusgate-secrets/internal-token || (head -c 48 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/internal-token); test -s /run/nexusgate-secrets/grafana-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/grafana-admin-password); test -s /run/nexusgate-secrets/keycloak-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/keycloak-admin-password)"]
+    volumes:
+      - generated-secrets:/run/nexusgate-secrets
+    restart: "no"
+    networks: [backend]
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: nexusgate
+      POSTGRES_USER: nexusgate
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexusgate -d nexusgate"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 768m
+    cpus: 1.0
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - ./infrastructure/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis-data:/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 384m
+    cpus: 0.5
+
+  product-service:
+    build:
+      context: .
+      dockerfile: demo-services/product-service/Dockerfile
+    environment:
+      SERVER_PORT: 8081
+      DB_URL: jdbc:postgresql://postgres:5432/nexusgate
+      DB_USERNAME: nexusgate
+      DB_PASSWORD: ""
+      DB_SCHEMA: product
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:8081:8081"]
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1.0
+
+  user-service:
+    build:
+      context: .
+      dockerfile: demo-services/user-service/Dockerfile
+    environment:
+      SERVER_PORT: 8082
+      DB_URL: jdbc:postgresql://postgres:5432/nexusgate
+      DB_USERNAME: nexusgate
+      DB_PASSWORD: ""
+      DB_SCHEMA: userservice
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:8082:8082"]
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1.0
+
+  order-service:
+    build:
+      context: .
+      dockerfile: demo-services/order-service/Dockerfile
+    environment:
+      SERVER_PORT: 8083
+      DB_URL: jdbc:postgresql://postgres:5432/nexusgate
+      DB_USERNAME: nexusgate
+      DB_PASSWORD: ""
+      DB_SCHEMA: orderservice
+    depends_on:
+      postgres: { condition: service_healthy }
+    ports: ["127.0.0.1:8083:8083"]
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 1.0
+
+  control-plane:
+    build:
+      context: .
+      dockerfile: control-plane/Dockerfile
+    environment:
+      SERVER_PORT: 8090
+      DB_URL: jdbc:postgresql://postgres:5432/nexusgate
+      DB_USERNAME: nexusgate
+      DB_PASSWORD: ""
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8180/realms/nexusgate}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-nexusgate-api}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/nexusgate/protocol/openid-connect/certs}
+      NEXUSGATE_SECURITY_ENABLED: ${NEXUSGATE_SECURITY_ENABLED:-true}
+      CORS_ALLOWED_ORIGIN: ${CORS_ALLOWED_ORIGIN:-http://localhost:5173}
+      APPROVED_UPSTREAM_HOSTS: ${APPROVED_UPSTREAM_HOSTS:-product-service,user-service,order-service,localhost}
+      HEALTH_TARGETS: gateway=http://gateway:8080,product=http://product-service:8081,user=http://user-service:8082,order=http://order-service:8083,control-plane=http://control-plane:8090
+    volumes:
+      - generated-secrets:/run/nexusgate-secrets:ro
+    depends_on:
+      secret-init: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      product-service: { condition: service_started }
+      user-service: { condition: service_started }
+      order-service: { condition: service_started }
+    ports: ["127.0.0.1:8090:8090"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8090/actuator/health"]
+      interval: 10s
+      timeout: 4s
+      start_period: 40s
+      retries: 12
+    mem_limit: 768m
+    cpus: 1.0
+
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: 8080
+      PRODUCT_SERVICE_URL: http://product-service:8081
+      USER_SERVICE_URL: http://user-service:8082
+      ORDER_SERVICE_URL: http://order-service:8083
+      CONTROL_PLANE_URL: http://control-plane:8090
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      NEXUSGATE_INTERNAL_TOKEN_FILE: /run/nexusgate-secrets/internal-token
+      JWT_ISSUER_URI: ${JWT_ISSUER_URI:-http://localhost:8180/realms/nexusgate}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-nexusgate-api}
+      JWT_JWK_SET_URI: ${JWT_JWK_SET_URI:-http://keycloak:8080/realms/nexusgate/protocol/openid-connect/certs}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173}
+      APPROVED_UPSTREAM_HOSTS: ${APPROVED_UPSTREAM_HOSTS:-product-service,user-service,order-service,localhost}
+    volumes:
+      - generated-secrets:/run/nexusgate-secrets:ro
+    depends_on:
+      secret-init: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      control-plane: { condition: service_healthy }
+      product-service: { condition: service_started }
+      user-service: { condition: service_started }
+      order-service: { condition: service_started }
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 4s
+      start_period: 30s
+      retries: 10
+    mem_limit: 768m
+    cpus: 1.0
+
+  dashboard:
+    build:
+      context: admin-dashboard
+      dockerfile: Dockerfile
+      args:
+        VITE_CONTROL_PLANE_URL: http://localhost:8090
+        VITE_OIDC_AUTHORITY: ${VITE_OIDC_AUTHORITY:-http://localhost:8180/realms/nexusgate}
+        VITE_OIDC_CLIENT_ID: ${VITE_OIDC_CLIENT_ID:-nexusgate-dashboard}
+    depends_on:
+      control-plane: { condition: service_healthy }
+    ports: ["127.0.0.1:5173:80"]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    mem_limit: 192m
+    cpus: 0.5
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--web.enable-lifecycle"]
+    volumes:
+      - ./infrastructure/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      gateway: { condition: service_healthy }
+      control-plane: { condition: service_healthy }
+    ports: ["127.0.0.1:9090:9090"]
+    networks: [backend]
+    mem_limit: 512m
+    cpus: 0.75
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/nexusgate-secrets/grafana-admin-password
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - generated-secrets:/run/nexusgate-secrets:ro
+      - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      secret-init: { condition: service_completed_successfully }
+      prometheus: { condition: service_started }
+    ports: ["127.0.0.1:3000:3000"]
+    networks: [backend]
+    mem_limit: 384m
+    cpus: 0.75
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.3
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["export KC_BOOTSTRAP_ADMIN_PASSWORD=\"$(cat /run/nexusgate-secrets/keycloak-admin-password)\"; exec /opt/keycloak/bin/kc.sh start-dev --import-realm --http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_HOSTNAME: http://localhost:8180
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+    volumes:
+      - ./infrastructure/keycloak/nexusgate-realm.json:/opt/keycloak/data/import/nexusgate-realm.json:ro
+      - keycloak-data:/opt/keycloak/data
+      - generated-secrets:/run/nexusgate-secrets:ro
+    depends_on:
+      secret-init: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 15s
+      timeout: 5s
+      start_period: 60s
+      retries: 10
+    ports: ["127.0.0.1:8180:8080"]
+    networks: [backend]
+    mem_limit: 768m
+    cpus: 1.0
+
+volumes:
+  postgres-data:
+  redis-data:
+  prometheus-data:
+  grafana-data:
+  keycloak-data:
+  generated-secrets:
+
+networks:
+  backend:
+    driver: bridge
+    internal: false

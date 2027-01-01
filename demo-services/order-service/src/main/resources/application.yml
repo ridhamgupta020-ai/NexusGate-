@@ -7,9 +7,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/nexusgate}
     username: ${DB_USERNAME:nexusgate}
     password: ${DB_PASSWORD:}
-    hikari:
-      schema: ${DB_SCHEMA:orderservice}
   jpa:
+    properties:
+      hibernate:
+        default_schema: ${DB_SCHEMA:orderservice}
     open-in-view: false
     hibernate:
       ddl-auto: validate

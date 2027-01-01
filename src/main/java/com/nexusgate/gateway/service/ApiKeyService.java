@@ -28,11 +28,11 @@ public class ApiKeyService {
                 .retrieve().bodyToMono(VerificationResponse.class)
                 .timeout(Duration.ofSeconds(2))
                 .filter(response -> response.valid() && response.subject() != null)
-                .map(response -> new VerifiedApiKey(response.subject()))
+                .map(response -> new VerifiedApiKey(response.subject(),response.keyId()))
                 .onErrorResume(error -> Mono.empty());
     }
 
     private record VerificationRequest(String apiKey) {}
-    private record VerificationResponse(boolean valid, String subject) {}
-    public record VerifiedApiKey(String subject) {}
+    private record VerificationResponse(boolean valid, String subject, Long keyId) {}
+    public record VerifiedApiKey(String subject, Long keyId) {}
 }

@@ -37,3 +37,13 @@ build/
 
 ### Mac OS ###
 .DS_Store
+# Full-stack artifacts
+node_modules/
+**/node_modules/
+**/dist/
+.env
+.env.*
+!.env.example
+coverage/
+playwright-report/
+test-results/

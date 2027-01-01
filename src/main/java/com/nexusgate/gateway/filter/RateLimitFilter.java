@@ -1,6 +1,6 @@
 package com.nexusgate.gateway.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nexusgate.gateway.model.ErrorResponse;
 import com.nexusgate.gateway.ratelimit.RateLimiterService;
 import java.time.Instant;
@@ -18,16 +18,17 @@ import reactor.core.publisher.Mono;
 
 @Component
 public class RateLimitFilter implements GlobalFilter, Ordered {
-    private final RateLimiterService limiter;private final ObjectMapper mapper;private final int capacity;private final int refill;private final long period;
+    private final RateLimiterService limiter;private final ObjectMapper mapper;private final int capacity;private final int refill;private final long period;private final boolean enabled;
     public RateLimitFilter(RateLimiterService limiter,ObjectMapper mapper,
       @Value("${nexusgate.rate-limit.default-capacity:120}")int capacity,
       @Value("${nexusgate.rate-limit.default-refill-tokens:120}")int refill,
-      @Value("${nexusgate.rate-limit.default-refill-period-ms:60000}")long period){this.limiter=limiter;this.mapper=mapper;this.capacity=capacity;this.refill=refill;this.period=period;}
+      @Value("${nexusgate.rate-limit.default-refill-period-ms:60000}")long period,
+      @Value("${nexusgate.rate-limit.enabled:true}")boolean enabled){this.limiter=limiter;this.mapper=mapper;this.capacity=capacity;this.refill=refill;this.period=period;this.enabled=enabled;}
     @Override public int getOrder(){return -80;}
     @Override public Mono<Void> filter(ServerWebExchange exchange,GatewayFilterChain chain){
-        Route route=exchange.getAttribute(org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);if(route==null)return chain.filter(exchange);
+        Route route=exchange.getAttribute(org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);if(route==null||!enabled)return chain.filter(exchange);
         Map<String,Object> metadata=route.getMetadata();int max=number(metadata.get("rateLimitCapacity"),capacity);int rate=number(metadata.get("rateLimitRefill"),refill);long interval=longNumber(metadata.get("rateLimitPeriodMs"),period);
-        String routeId=route.getId().replaceAll("[^A-Za-z0-9._-]","_");String principal=exchange.getRequest().getHeaders().getFirst("X-Authenticated-User");if(principal==null)principal=exchange.getRequest().getRemoteAddress()==null?"unknown":exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        String routeId=route.getId().replaceAll("[^A-Za-z0-9._-]","_");String principal=exchange.getRequest().getHeaders().getFirst("X-API-Key-Id");if(principal==null)principal=exchange.getRequest().getHeaders().getFirst("X-Authenticated-User");if(principal==null)principal=exchange.getRequest().getRemoteAddress()==null?"unknown":exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
         String key="nexusgate:rate:"+routeId+":"+principal;
         return limiter.consume(key,max,rate,interval).flatMap(decision->{
             exchange.getResponse().getHeaders().set("X-RateLimit-Limit",Integer.toString(max));exchange.getResponse().getHeaders().set("X-RateLimit-Remaining",Long.toString(decision.remaining()));

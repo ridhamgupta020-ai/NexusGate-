@@ -57,6 +57,7 @@ CREATE TABLE routes (
   methods VARCHAR(100) NOT NULL DEFAULT 'GET,POST,PUT,PATCH,DELETE',
   authorization_policy VARCHAR(32) NOT NULL DEFAULT 'PUBLIC',
   rate_limit_policy_id BIGINT REFERENCES rate_limit_policies(id),
+  cache_ttl_seconds INTEGER NOT NULL DEFAULT 0 CHECK (cache_ttl_seconds BETWEEN 0 AND 86400),
   enabled BOOLEAN NOT NULL DEFAULT true,
   version BIGINT NOT NULL DEFAULT 1,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

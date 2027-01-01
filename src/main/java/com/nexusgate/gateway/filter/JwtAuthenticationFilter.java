@@ -1,6 +1,6 @@
 package com.nexusgate.gateway.filter;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nexusgate.gateway.model.ErrorResponse;
 import com.nexusgate.gateway.security.JwtService;
 import com.nexusgate.gateway.service.ApiKeyService;

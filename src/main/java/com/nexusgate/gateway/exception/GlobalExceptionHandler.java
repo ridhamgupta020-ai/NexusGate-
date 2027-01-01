@@ -1,6 +1,6 @@
 package com.nexusgate.gateway.exception;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.nexusgate.gateway.filter.CorrelationIdFilter;
 import com.nexusgate.gateway.model.ErrorResponse;
 import java.time.Instant;
