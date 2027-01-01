@@ -1,0 +1,18 @@
+{
+  "id": null,
+  "uid": "nexusgate-overview",
+  "title": "NexusGate Platform",
+  "tags": ["nexusgate", "gateway"],
+  "timezone": "browser",
+  "schemaVersion": 40,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {"id":1,"type":"timeseries","title":"Requests per second","gridPos":{"h":8,"w":12,"x":0,"y":0},"targets":[{"expr":"sum(rate(nexusgate_gateway_requests_total[5m]))","legendFormat":"requests / sec","refId":"A"}],"datasource":{"type":"prometheus","uid":"nexusgate-prometheus"}},
+    {"id":2,"type":"timeseries","title":"P95 and P99 latency (seconds)","gridPos":{"h":8,"w":12,"x":12,"y":0},"targets":[{"expr":"histogram_quantile(0.95, sum by (le) (rate(nexusgate_gateway_request_latency_seconds_bucket[5m])))","legendFormat":"p95","refId":"A"},{"expr":"histogram_quantile(0.99, sum by (le) (rate(nexusgate_gateway_request_latency_seconds_bucket[5m])))","legendFormat":"p99","refId":"B"}],"datasource":{"type":"prometheus","uid":"nexusgate-prometheus"}},
+    {"id":3,"type":"timeseries","title":"Requests by status class","gridPos":{"h":8,"w":12,"x":0,"y":8},"targets":[{"expr":"sum by (status) (rate(nexusgate_gateway_requests_total[5m]))","legendFormat":"{{status}}","refId":"A"}],"datasource":{"type":"prometheus","uid":"nexusgate-prometheus"}},
+    {"id":4,"type":"timeseries","title":"Cache hit ratio","gridPos":{"h":8,"w":12,"x":12,"y":8},"targets":[{"expr":"sum(rate(nexusgate_gateway_cache_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(nexusgate_gateway_cache_total[5m])), 1e-9)","legendFormat":"hit ratio","refId":"A"}],"datasource":{"type":"prometheus","uid":"nexusgate-prometheus"}},
+    {"id":5,"type":"timeseries","title":"Scrape health","gridPos":{"h":6,"w":24,"x":0,"y":16},"targets":[{"expr":"up","legendFormat":"{{job}}","refId":"A"}],"datasource":{"type":"prometheus","uid":"nexusgate-prometheus"}}
+  ],
+  "time":{"from":"now-6h","to":"now"}
+}

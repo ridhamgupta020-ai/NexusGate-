@@ -4,6 +4,9 @@ import tools.jackson.databind.ObjectMapper;
 import com.nexusgate.gateway.filter.CorrelationIdFilter;
 import com.nexusgate.gateway.model.ErrorResponse;
 import java.time.Instant;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.TimeoutException;
 import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -29,12 +32,15 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
             return Mono.error(error);
         }
         HttpStatus status = error instanceof NotFoundException
-                ? HttpStatus.NOT_FOUND : HttpStatus.BAD_GATEWAY;
+                ? HttpStatus.NOT_FOUND : isUnavailable(error) ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
         String message = status == HttpStatus.NOT_FOUND ? "No route is configured for this request"
+                : status == HttpStatus.SERVICE_UNAVAILABLE ? "The upstream service is temporarily unavailable"
                 : "The upstream service could not complete the request";
         String correlationId = exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.HEADER);
         ErrorResponse body = new ErrorResponse(Instant.now(), status.value(),
-                status == HttpStatus.NOT_FOUND ? "ROUTE_NOT_FOUND" : "UPSTREAM_FAILURE", message, correlationId);
+                status == HttpStatus.NOT_FOUND ? "ROUTE_NOT_FOUND"
+                        : status == HttpStatus.SERVICE_UNAVAILABLE ? "UPSTREAM_UNAVAILABLE" : "UPSTREAM_FAILURE",
+                message, correlationId);
         try {
             byte[] bytes = objectMapper.writeValueAsBytes(body);
             exchange.getResponse().setStatusCode(status);
@@ -44,5 +50,22 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         } catch (Exception serializationFailure) {
             return Mono.error(serializationFailure);
         }
+    }
+
+    private boolean isUnavailable(Throwable error) {
+        Throwable cause = error;
+        while (cause != null) {
+            if (cause instanceof ConnectException || cause instanceof SocketTimeoutException
+                    || cause instanceof TimeoutException
+                    || cause.getClass().getSimpleName().equals("ConnectTimeoutException")
+                    || cause.getClass().getSimpleName().equals("TimeoutException")) {
+                return true;
+            }
+            if (cause.getCause() == cause) {
+                break;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 }

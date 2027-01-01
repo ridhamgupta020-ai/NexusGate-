@@ -1,5 +1,88 @@
-# Placeholder workflow. TODO: add build and verification jobs.
 name: CI
+
 on:
+  push:
+  pull_request:
   workflow_dispatch:
-jobs: {}
+
+permissions:
+  contents: read
+
+jobs:
+  maven-build:
+    name: Build ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - .
+          - demo-services/product-service
+          - demo-services/user-service
+          - demo-services/order-service
+          - control-plane
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: ${{ matrix.module }}/pom.xml
+      - name: Compile application and test sources
+        run: mvn --batch-mode --no-transfer-progress test-compile
+
+  maven-test:
+    name: Test ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - .
+          - demo-services/product-service
+          - demo-services/user-service
+          - demo-services/order-service
+          - control-plane
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: ${{ matrix.module }}/pom.xml
+      - name: Run automated tests
+        run: mvn --batch-mode --no-transfer-progress test
+
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin-dashboard
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: admin-dashboard/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Type-check frontend
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build
