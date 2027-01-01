@@ -30,7 +30,7 @@ public class ResponseCacheFilter implements GlobalFilter,Ordered {
     @Override public Mono<Void> filter(ServerWebExchange exchange,GatewayFilterChain chain){
         Route route=exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);if(route==null)return chain.filter(exchange);
         Object ttlValue=route.getMetadata().get("cacheTtlSeconds");int ttl=ttlValue instanceof Number n?n.intValue():0;
-        if(ttl<=0||!HttpMethod.GET.equals(exchange.getRequest().getMethod())||exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION)!=null||exchange.getRequest().getHeaders().getFirst("X-API-Key")!=null||hasNoStore(exchange.getRequest().getHeaders()))return chain.filter(exchange);
+        if(ttl<=0||!HttpMethod.GET.equals(exchange.getRequest().getMethod())||exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION)!=null||exchange.getRequest().getHeaders().getFirst("X-API-Key")!=null||exchange.getRequest().getHeaders().getFirst(HttpHeaders.COOKIE)!=null||requestBypassesCache(exchange.getRequest().getHeaders()))return chain.filter(exchange);
         String key=key(route.getId(),exchange.getRequest().getURI(),exchange.getRequest().getHeaders());
         return cache.get(key).flatMap(hit->serve(exchange,hit).thenReturn(true))
                 .defaultIfEmpty(false).flatMap(hit->hit?Mono.empty():capture(exchange,chain,key,ttl));
@@ -51,11 +51,13 @@ public class ResponseCacheFilter implements GlobalFilter,Ordered {
         return chain.filter(exchange.mutate().response(decorated).build());
     }
     private void storeIfEligible(ServerWebExchange exchange,String key,int ttl,ByteArrayOutputStream bytes,boolean oversize,HttpStatusCode status,HttpHeaders headers){
-        if(oversize||status==null||status.value()!=200||hasNoStore(headers)||headers.getFirst(HttpHeaders.SET_COOKIE)!=null||"*".equals(headers.getFirst(HttpHeaders.VARY)))return;
+        if(oversize||status==null||status.value()!=200||hasNoStore(headers)||headers.getFirst(HttpHeaders.SET_COOKIE)!=null||"*".equals(headers.getFirst(HttpHeaders.VARY))||!varySupported(headers.getFirst(HttpHeaders.VARY)))return;
         Map<String,List<String>> safe=new TreeMap<>(String.CASE_INSENSITIVE_ORDER);headers.forEach((name,values)->{if(!hopByHop(name))safe.put(name,List.copyOf(values));});
         cache.put(key,status.value(),safe,bytes.toByteArray(),Duration.ofSeconds(ttl)).onErrorResume(e->Mono.empty()).subscribe();
     }
     private boolean hasNoStore(HttpHeaders h){String value=h.getCacheControl();return value!=null&&(value.contains("no-store")||value.contains("private")||value.contains("no-cache"));}
+    private boolean requestBypassesCache(HttpHeaders headers){String value=headers.getCacheControl();return value!=null&&(hasNoStore(headers)||value.contains("max-age=0")||value.contains("max-age= 0"));}
+    private boolean varySupported(String value){if(value==null||value.isBlank())return true;return Arrays.stream(value.split(",")).map(String::trim).allMatch(name->Set.of("accept","accept-language","accept-encoding").contains(name.toLowerCase(Locale.ROOT)));}
     private boolean hopByHop(String name){return Set.of("connection","keep-alive","proxy-authenticate","proxy-authorization","te","trailer","transfer-encoding","upgrade","content-length").contains(name.toLowerCase(Locale.ROOT));}
-    private String key(String route,URI uri,HttpHeaders headers){return "nexusgate:cache:"+route+":"+Integer.toHexString(Objects.hash(uri.getRawPath(),uri.getRawQuery(),headers.getFirst(HttpHeaders.ACCEPT),headers.getFirst(HttpHeaders.ACCEPT_LANGUAGE)));}
+    private String key(String route,URI uri,HttpHeaders headers){String source=String.join("|",route,Objects.toString(uri.getRawPath(),""),Objects.toString(uri.getRawQuery(),""),Objects.toString(headers.getFirst(HttpHeaders.ACCEPT),""),Objects.toString(headers.getFirst(HttpHeaders.ACCEPT_LANGUAGE),""),Objects.toString(headers.getFirst(HttpHeaders.ACCEPT_ENCODING),""));try{return "nexusgate:cache:"+java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(source.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
 }

@@ -2,7 +2,7 @@ name: nexusgate
 services:
   secret-init:
     image: alpine:3.21
-    command: ["sh", "-c", "umask 077; test -s /run/nexusgate-secrets/internal-token || (head -c 48 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/internal-token); test -s /run/nexusgate-secrets/grafana-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/grafana-admin-password); test -s /run/nexusgate-secrets/keycloak-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/keycloak-admin-password)"]
+    command: ["sh", "-c", "umask 077; test -s /run/nexusgate-secrets/internal-token || (head -c 48 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/internal-token); test -s /run/nexusgate-secrets/grafana-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/grafana-admin-password); test -s /run/nexusgate-secrets/keycloak-admin-password || (head -c 32 /dev/urandom | base64 | tr -d '\\n' > /run/nexusgate-secrets/keycloak-admin-password); chmod 0444 /run/nexusgate-secrets/internal-token /run/nexusgate-secrets/grafana-admin-password /run/nexusgate-secrets/keycloak-admin-password"]
     volumes:
       - generated-secrets:/run/nexusgate-secrets
     restart: "no"
@@ -199,15 +199,17 @@ services:
     cpus: 0.75
 
   grafana:
-    image: grafana/grafana:12.1.1
+    build:
+      context: .
+      dockerfile: infrastructure/grafana/Dockerfile
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/nexusgate-secrets/grafana-admin-password
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - grafana-data:/var/lib/grafana
       - generated-secrets:/run/nexusgate-secrets:ro
       - ./infrastructure/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       secret-init: { condition: service_completed_successfully }
       prometheus: { condition: service_started }

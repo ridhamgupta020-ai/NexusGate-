@@ -32,6 +32,7 @@ class GatewayRoutingIntegrationTest {
     @AfterAll static void stopUpstream(){if(upstream!=null)upstream.stop(0);}
     @DynamicPropertySource static void upstreamProperties(DynamicPropertyRegistry properties){
         properties.add("nexusgate.upstreams.product",()->"http://127.0.0.1:"+upstream.getAddress().getPort());
+        properties.add("nexusgate.upstreams.user",()->"http://127.0.0.1:1");
     }
     @Test void forwardsProductRequestAndStripsGatewayPrefix(){
         client().get().uri("/api/products/42").exchange().expectStatus().isOk()
@@ -40,5 +41,10 @@ class GatewayRoutingIntegrationTest {
     }
     @Test void exposesReadinessEndpoint(){
         client().get().uri("/gateway/ready").exchange().expectStatus().isOk().expectBody().jsonPath("$.status").isEqualTo("READY");
+    }
+    @Test void upstreamConnectionFailureReturnsGatewayServiceUnavailable(){
+        var result=client().get().uri("/api/users/1").exchange().expectBody(String.class).returnResult();
+        System.out.println("failure probe: status="+result.getStatus()+" body="+result.getResponseBody());
+        org.junit.jupiter.api.Assertions.assertEquals(503,result.getStatus().value());
     }
 }

@@ -35,8 +35,9 @@ public class RequestLoggingFilter implements WebFilter {
                     String method = exchange.getRequest().getMethod().name();
                     String id = exchange.getResponse().getHeaders().getFirst(CorrelationIdFilter.HEADER);
                     metrics.recordRequest(exchange, status, elapsed);
-                    log.info("gateway_request method={} path={} status={} duration_ms={} correlation_id={}",
-                            method, safePath(exchange), status,
+                    org.springframework.cloud.gateway.route.Route route=exchange.getAttribute(org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
+                    log.info("gateway_request method={} path={} route={} status={} duration_ms={} correlation_id={}",
+                            method, safePath(exchange), route==null?"unmatched":route.getId(), status,
                             TimeUnit.NANOSECONDS.toMillis(elapsed), id == null ? "-" : id);
                 });
     }
