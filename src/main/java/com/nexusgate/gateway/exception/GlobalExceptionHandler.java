@@ -57,7 +57,8 @@ public class GlobalExceptionHandler implements ErrorWebExceptionHandler {
         while (cause != null) {
             if (cause instanceof ConnectException || cause instanceof SocketTimeoutException
                     || cause instanceof TimeoutException
-                    || cause.getClass().getSimpleName().equals("ConnectTimeoutException")) {
+                    || cause.getClass().getSimpleName().equals("ConnectTimeoutException")
+                    || cause.getClass().getSimpleName().equals("TimeoutException")) {
                 return true;
             }
             if (cause.getCause() == cause) {
